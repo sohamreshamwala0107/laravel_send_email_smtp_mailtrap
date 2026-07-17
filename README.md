@@ -1,58 +1,540 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Laravel SMTP Email Sending
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+This repository demonstrates how to send emails in Laravel using SMTP. It explains the complete flow, from configuring SMTP credentials to sending an email using a Mailable class.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+# 📌 Flow Overview
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```
+        .env
+          │
+          ▼
+SMTP Configuration
+          │
+          ▼
+   Mailable Class
+          │
+          ▼
+   Blade Email View
+          │
+          ▼
+ Controller / Route
+          │
+          ▼
+      SMTP Server
+          │
+          ▼
+    Recipient Inbox
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+---
 
-## Contributing
+# Project Structure
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```
+app/
+ └── Mail/
+      └── WelcomeMail.php
 
-## Code of Conduct
+resources/
+ └── views/
+      └── emails/
+            └── welcome.blade.php
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+routes/
+ └── web.php
 
-## Security Vulnerabilities
+.env
+config/mail.php
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+---
 
-## License
+# Step 1 — Configure SMTP
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Laravel does not send emails directly.
+
+It connects to an SMTP server such as:
+
+- Gmail
+- Mailtrap
+- Mailgun
+- Amazon SES
+- Outlook SMTP
+
+Add the following inside your `.env` file.
+
+```env
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_USERNAME=your-email@gmail.com
+MAIL_PASSWORD=your-16-character-app-password
+MAIL_ENCRYPTION=tls
+MAIL_FROM_ADDRESS=your-email@gmail.com
+MAIL_FROM_NAME="${APP_NAME}"
+```
+
+## Why use `.env`?
+
+SMTP credentials are different for every environment.
+
+Example:
+
+Local Development
+
+```
+Mailtrap
+```
+
+Staging
+
+```
+Company SMTP
+```
+
+Production
+
+```
+Mailgun
+```
+
+Instead of changing PHP code, only `.env` changes.
+
+---
+
+# Step 2 — Create a Mailable
+
+Generate a Mailable class.
+
+```bash
+php artisan make:mail WelcomeMail
+```
+
+Laravel creates:
+
+```
+app/Mail/WelcomeMail.php
+```
+
+Example:
+
+```php
+<?php
+
+namespace App\Mail;
+
+use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Mail\Mailables\Content;
+
+class WelcomeMail extends Mailable
+{
+    public function __construct(
+        public string $name
+    ) {}
+
+    public function envelope(): Envelope
+    {
+        return new Envelope(
+            subject: 'Welcome!'
+        );
+    }
+
+    public function content(): Content
+    {
+        return new Content(
+            view: 'emails.welcome'
+        );
+    }
+}
+```
+
+## What happens here?
+
+### Constructor
+
+```php
+public function __construct(public string $name)
+```
+
+Receives data.
+
+Example:
+
+```php
+new WelcomeMail("Alex");
+```
+
+stores
+
+```
+$name = "Alex"
+```
+
+inside the class.
+
+---
+
+### envelope()
+
+Defines email metadata.
+
+Example:
+
+- Subject
+- From Address
+- Reply-To
+
+```php
+subject: 'Welcome!'
+```
+
+---
+
+### content()
+
+Tells Laravel which Blade file to load.
+
+```php
+view: 'emails.welcome'
+```
+
+Laravel looks for
+
+```
+resources/views/emails/welcome.blade.php
+```
+
+---
+
+# Step 3 — Create the Blade View
+
+Create
+
+```
+resources/views/emails/welcome.blade.php
+```
+
+```blade
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Welcome</title>
+</head>
+
+<body>
+
+<h1>Hello {{ $name }}</h1>
+
+<p>
+Welcome to our platform.
+</p>
+
+</body>
+
+</html>
+```
+
+## What happens?
+
+The public property
+
+```php
+public string $name
+```
+
+automatically becomes
+
+```blade
+{{ $name }}
+```
+
+inside the Blade template.
+
+Laravel injects it automatically.
+
+---
+
+# Step 4 — Send the Email
+
+Inside a controller or route:
+
+```php
+use App\Mail\WelcomeMail;
+use Illuminate\Support\Facades\Mail;
+
+Mail::to('recipient@example.com')
+    ->send(new WelcomeMail('Alex'));
+```
+
+---
+
+# Complete Flow
+
+```
+Mail::to()
+
+↓
+
+Creates WelcomeMail object
+
+↓
+
+Loads welcome.blade.php
+
+↓
+
+Injects variables
+
+↓
+
+Creates Email
+
+↓
+
+Connects to SMTP
+
+↓
+
+SMTP sends email
+
+↓
+
+Recipient receives email
+```
+
+---
+
+# Understanding the Flow
+
+Suppose a new user registers.
+
+```
+User Registration
+
+↓
+
+Controller
+
+↓
+
+Mail::to($user->email)
+
+↓
+
+new WelcomeMail($user->name)
+
+↓
+
+WelcomeMail receives data
+
+↓
+
+Loads Blade template
+
+↓
+
+Replaces
+
+{{ $name }}
+
+with
+
+Alex
+
+↓
+
+Builds Email
+
+↓
+
+Connects to Gmail SMTP
+
+↓
+
+Email Sent
+```
+
+---
+
+# Why Laravel Uses Different Files
+
+## `.env`
+
+Stores secret credentials.
+
+Examples:
+
+- Passwords
+- API Keys
+- SMTP Credentials
+
+Never commit this file to GitHub.
+
+---
+
+## `config/mail.php`
+
+Contains Laravel's mail configuration.
+
+It reads values from `.env`.
+
+Example:
+
+```php
+'host' => env('MAIL_HOST'),
+```
+
+Laravel loads these values during application startup.
+
+---
+
+## `Mailable`
+
+Contains business logic for one email.
+
+Responsible for:
+
+- Subject
+- Data
+- Attachments
+- Blade View
+
+---
+
+## Blade View
+
+Responsible only for HTML design.
+
+Keeps presentation separate from logic.
+
+---
+
+## Controller
+
+Only decides **when** to send the email.
+
+It should not contain email-building logic.
+
+---
+
+# Why Not Put Everything Inside Controller?
+
+Instead of:
+
+```php
+Mail::send(...50 lines...);
+```
+
+Laravel encourages:
+
+```php
+Mail::to($email)
+    ->send(new WelcomeMail($name));
+```
+
+Benefits:
+
+- Cleaner code
+- Easier maintenance
+- Reusable emails
+- Better testing
+- Separation of concerns
+
+---
+
+# When to Use `.env`
+
+Use `.env` for:
+
+- SMTP Credentials
+- Database Credentials
+- API Keys
+- Third-party secrets
+- Environment-specific values
+
+Example:
+
+```env
+DB_PASSWORD=password
+MAIL_PASSWORD=password
+STRIPE_SECRET=xxxxxxxx
+```
+
+---
+
+# When to Use `config`
+
+Use configuration files for application settings.
+
+Example:
+
+```php
+config/mail.php
+config/app.php
+config/cache.php
+config/filesystems.php
+```
+
+These files usually retrieve values using:
+
+```php
+env('VARIABLE_NAME')
+```
+
+---
+
+# Summary
+
+| File | Responsibility |
+|------|----------------|
+| `.env` | Stores environment-specific secrets and credentials |
+| `config/mail.php` | Reads SMTP configuration from `.env` |
+| `WelcomeMail.php` | Builds the email (subject, data, view) |
+| `welcome.blade.php` | Email HTML template |
+| `Controller` | Triggers email sending |
+
+---
+
+# Commands Used
+
+Create a Mailable
+
+```bash
+php artisan make:mail WelcomeMail
+```
+
+Clear configuration cache
+
+```bash
+php artisan config:clear
+```
+
+Clear application cache
+
+```bash
+php artisan cache:clear
+```
+
+Cache configuration (Production)
+
+```bash
+php artisan config:cache
+```
+
+---
+
+# Key Takeaways
+
+- Configure SMTP credentials in `.env`.
+- Laravel reads these values through `config/mail.php`.
+- Use a Mailable class to organize email logic.
+- Keep email design in Blade templates.
+- Trigger email sending with a single `Mail::to()->send()` call.
+- This separation makes the application clean, maintainable, and scalable.
+
+---
+**Happy Coding! 🚀**
